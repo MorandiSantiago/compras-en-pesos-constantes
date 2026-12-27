@@ -209,5 +209,23 @@
       ]
     },
     "drillFilterOtherVisuals": true
+  },
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "a5bc677727a675eac70a",
+        "field": {
+          "Measure": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "Compras"
+              }
+            },
+            "Property": "Aumento real"
+          }
+        },
+        "type": "Advanced"
+      }
+    ]
   }
 }

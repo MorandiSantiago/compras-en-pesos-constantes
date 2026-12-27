@@ -3,20 +3,17 @@ table Compras
 	lineageTag: bc333ff0-a477-41d4-aeb9-07252defcb3a
 
 	/// En pesos de cada momento
-	measure 'Gasto nominal' =
-			SUM(Compras[importe])
+	measure 'Gasto nominal' = SUM(Compras[importe])
 		formatString: #,0
 		lineageTag: b0567812-8382-456e-8642-35eb281cdb93
 
 	/// En pesos del mes base
-	measure 'Gasto en pesos constantes' =
-			SUM(Compras[importe_constante])
+	measure 'Gasto en pesos constantes' = SUM(Compras[importe_constante])
 		formatString: #,0
 		lineageTag: a24eb80d-b189-4370-8d90-437bfd4f6854
 
 	/// Al tipo de cambio A 3500 de la fecha de cada orden
-	measure 'Gasto en dólares' =
-			SUM(Compras[importe_usd])
+	measure 'Gasto en dólares' = SUM(Compras[importe_usd])
 		formatString: #,0
 		lineageTag: c41edca6-67b1-4551-974b-975360e09044
 
@@ -49,14 +46,12 @@ table Compras
 		lineageTag: 4860f7d0-d76e-4b6f-96bc-f77c12d465da
 
 	/// En pesos constantes. Negativo: se pagó menos que siguiendo al IPC
-	measure 'Sobrecosto real' =
-			[Pagado comparable] - [Pagado si seguía al IPC]
+	measure 'Sobrecosto real' = [Pagado comparable] - [Pagado si seguía al IPC]
 		formatString: #,0
 		lineageTag: 82d1d170-1cac-4d0b-a8b7-65989e022098
 
 	/// Aumento de precio por encima del IPC. No lo mueven la cantidad ni la mezcla de artículos
-	measure 'Aumento real' =
-			DIVIDE([Sobrecosto real], [Pagado si seguía al IPC])
+	measure 'Aumento real' = DIVIDE([Sobrecosto real], [Pagado si seguía al IPC])
 		formatString: +0.0%;-0.0%;0.0%
 		lineageTag: 451ed237-1839-42d2-96af-b86411efe3fd
 
@@ -97,7 +92,7 @@ table Compras
 		lineageTag: 4a2a3e41-f835-4314-9263-3d6da014c5d4
 
 	/// Contra el IPC, con un margen de 2 % para cada lado
-	measure 'Clasificación' =
+	measure Clasificación =
 			VAR Real = [Aumento real]
 			VAR EnPeriodo = CALCULATE(COUNTROWS(Compras), KEEPFILTERS(Compras[periodo] <> "OTRO"))
 			RETURN
@@ -112,25 +107,21 @@ table Compras
 		lineageTag: 18873255-62c8-44c1-9834-7f9608f5fa74
 
 	/// Cuántos aumentaron más de 2 % real
-	measure 'Proveedores por encima' =
-			COUNTROWS(FILTER(VALUES(Proveedores[cuit_proveedor]), [Aumento real] > 0.02)) + 0
+	measure 'Proveedores por encima' = COUNTROWS(FILTER(VALUES(Proveedores[cuit_proveedor]), [Aumento real] > 0.02)) + 0
 		formatString: 0
 		lineageTag: 30c9e507-eab9-4480-b9e2-1d297a2f15f0
 
 	/// En pesos constantes, sin compensar con los que bajaron
-	measure 'Sobrecosto de los que están por encima' =
-			SUMX(FILTER(VALUES(Proveedores[cuit_proveedor]), [Aumento real] > 0.02), [Sobrecosto real]) + 0
+	measure 'Sobrecosto de los que están por encima' = SUMX(FILTER(VALUES(Proveedores[cuit_proveedor]), [Aumento real] > 0.02), [Sobrecosto real]) + 0
 		formatString: #,0
 		lineageTag: bf4302b2-4223-453b-a14a-79023047a452
 
 	/// Color de las barras según la clasificación
-	measure 'Color' =
-			SWITCH([Clasificación], "Por encima", "#C8453B", "Por debajo", "#2E8B6F", "#9A9A9A")
+	measure Color = SWITCH([Clasificación], "Por encima", "#C8453B", "Por debajo", "#2E8B6F", "#9A9A9A")
 		lineageTag: 0b1f331b-0c98-4e86-86cc-ac693f7a9c53
 
 	/// Control: compras que quedaron fuera del cálculo
-	measure 'Líneas sin índice' =
-			COUNTROWS(FILTER(Compras, Compras[marca] = "SIN_INDICE")) + 0
+	measure 'Líneas sin índice' = COUNTROWS(FILTER(Compras, Compras[marca] = "SIN_INDICE")) + 0
 		formatString: 0
 		lineageTag: ae0b60fd-d113-4b9a-b5e8-04cfac78b489
 
@@ -239,8 +230,7 @@ table Compras
 		summarizeBy: none
 
 	/// OFICIAL, PROVISORIO o SIN_INDICE
-	column marca =
-			COALESCE(RELATED(IPC[marca]), "SIN_INDICE")
+	column marca = COALESCE(RELATED(IPC[marca]), "SIN_INDICE")
 		dataType: string
 		lineageTag: 5c66c458-1c8c-457b-a78f-5a8532f4bdb0
 		summarizeBy: none
