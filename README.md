@@ -58,6 +58,10 @@ Necesita Python 3.12 o posterior, para bajar los índices al día.
    ```
 4. En Power BI, apuntar `CarpetaDatos` a esa carpeta y actualizar.
 
+### Desde un asistente de IA (opcional)
+
+El proyecto incluye un servidor MCP para preguntarle a Claude, por ejemplo, "¿a cuánto equivalen hoy $ 500.000 de marzo de 2025?" y que conteste con el dato oficial, su fuente y su fecha. Cómo instalarlo: [guía del servidor MCP](docs/guia-mcp.md).
+
 ---
 
 # Detalle técnico
@@ -99,15 +103,17 @@ flowchart LR
     PBI --> T[Tablero]
     PBI --> I{¿Iguales?}
     PY --> I
+    DB --> M[Servidor MCP] <--> A[Asistente de IA]
 ```
 
 - **`src/ajuste/fuentes.py`**: descarga. Se puede repetir sin duplicar, reintenta ante fallas y, si una API no responde o devuelve datos inválidos, conserva la copia anterior y avisa.
 - **`src/ajuste/indices.py` y `calculo.py`**: IPC provisorio, dólar por fecha y aumento real.
+- **`src/ajuste/servidor.py`**: servidor MCP. El asistente entiende la pregunta y redacta; la cuenta la hace el código.
 - **`powerbi/`**: modelo e informe en formato PBIP (texto: el DAX se lee en GitHub).
 - **`scripts/comparar.ps1`**: compara el modelo abierto en Power BI con el control en Python. Necesita ADOMD.NET, el cliente gratuito de Microsoft.
 
 ```
-pip install -e .
+pip install -e ".[mcp]"
 python -m ajuste calcular --salida resultados
 python -m unittest discover -s tests
 ```
@@ -132,6 +138,9 @@ Todos son **medidos**. Los de compras, sobre los datos sintéticos del repositor
 | Actualización del modelo | 5,2 s | 1 corrida, i7-13620H y 16 GB de RAM |
 | IPC contra la inflación del BCRA | 114 de 118 meses iguales al redondear | Las 4 diferencias son de enero, febrero, abril y mayo de 2017, fuera del período analizado |
 | IPC provisorio de noviembre de 2026 | +31,9 % interanual y +28,2 % acumulado | El [INDEC](https://www.indec.gob.ar/uploads/informesdeprensa/ipc_12_26B18011914A.pdf) publicó 31,9 % y 28,3 %: la décima viene del redondeo |
+| Asistente con el servidor MCP | 5 de 5 preguntas correctas | Claude Code con el modelo Haiku 5.5, una corrida, contra el valor calculado aparte. Sin el servidor y sin acceso a internet: 0 exactas; en 2 no dio un valor, en 2 lo estimó con una inflación supuesta y en 1 lo aproximó de memoria |
+| Servidor MCP contra el cálculo del tablero | 111 de 111 líneas iguales, en pesos constantes y en dólares | Una de cada cuatro compras, en los tests |
+| Tiempo de respuesta del servidor MCP | 4,4 ms con copia local (50 consultas); 1,6 s sin copia (5 consultas) | Medianas, sin contar lo que tarda el asistente |
 | Error de la regla provisoria | 0,05 % como máximo con un mes y 0,09 % con dos | Aplicada a los meses con IPC oficial, desde junio de 2017 |
 
 **Pendiente:** el tiempo que lleva hacer este ajuste a mano no se midió.
@@ -145,11 +154,11 @@ Todos son **medidos**. Los de compras, sobre los datos sintéticos del repositor
 - El promedio de un proveedor puede tapar a un artículo: Etiquetas Demo da +0,1 %, pero uno de sus dos artículos subió 12 %. Por eso está el detalle.
 - Todas las compras tienen que estar en pesos.
 - Power BI no baja los índices: hay que correr `descargar` cada mes.
+- El servidor MCP solo cubre el dólar mayorista oficial y el IPC nacional. La respuesta la redacta un modelo de IA: conviene revisar la fuente y los avisos.
 - Los tests automáticos no llaman a las API ni abren Power BI.
 
 ## 7. Próximos pasos
 
-- Servidor MCP para consultar cotizaciones y ajustar importes desde un asistente de IA (v0.2.0).
 - Sumar el índice de precios mayoristas (IPIM) como segunda referencia.
 
 ## 8. Licencia
