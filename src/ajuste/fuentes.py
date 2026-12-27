@@ -32,8 +32,8 @@ def abrir(ruta: Path) -> sqlite3.Connection:
     return con
 
 
-def _pedir(cliente: httpx.Client, url: str, parametros: dict, espera: float) -> dict:
-    for intento in range(3):
+def _pedir(cliente: httpx.Client, url: str, parametros: dict, espera: float, intentos: int) -> dict:
+    for intento in range(intentos):
         try:
             r = cliente.get(url, params=parametros)
             if r.status_code < 500 and r.status_code != 429:
@@ -44,21 +44,21 @@ def _pedir(cliente: httpx.Client, url: str, parametros: dict, espera: float) -> 
             error = type(e).__name__
         except (httpx.HTTPStatusError, ValueError) as e:
             raise FuenteCaida(str(e).splitlines()[0]) from e
-        if intento < 2:
+        if intento < intentos - 1:
             time.sleep(espera * 2**intento)
     raise FuenteCaida(error)
 
 
-def _ipc(cliente: httpx.Client, espera: float) -> list[tuple[str, Decimal]]:
-    d = _pedir(cliente, URL_IPC, {"ids": ID_IPC, "limit": POR_PAGINA, "format": "json"}, espera)
+def _ipc(cliente: httpx.Client, espera: float, intentos: int) -> list[tuple[str, Decimal]]:
+    d = _pedir(cliente, URL_IPC, {"ids": ID_IPC, "limit": POR_PAGINA, "format": "json"}, espera, intentos)
     return [(f, v) for f, v in d["data"] if v is not None]
 
 
-def _bcra(cliente: httpx.Client, variable: int, espera: float) -> list[tuple[str, Decimal]]:
+def _bcra(cliente: httpx.Client, variable: int, espera: float, intentos: int) -> list[tuple[str, Decimal]]:
     filas: list[tuple[str, Decimal]] = []
     while True:
         d = _pedir(cliente, f"{URL_BCRA}/{variable}",
-                   {"desde": DESDE, "limit": POR_PAGINA, "offset": len(filas)}, espera)
+                   {"desde": DESDE, "limit": POR_PAGINA, "offset": len(filas)}, espera, intentos)
         pagina = [(x["fecha"], x["valor"]) for r in d["results"] for x in r["detalle"]]
         filas += pagina
         if not pagina or len(filas) >= d["metadata"]["resultset"]["count"]:
@@ -67,8 +67,8 @@ def _bcra(cliente: httpx.Client, variable: int, espera: float) -> list[tuple[str
 
 SERIES = {
     "ipc": _ipc,
-    "inflacion": lambda c, e: _bcra(c, INFLACION, e),
-    "dolar": lambda c, e: _bcra(c, DOLAR, e),
+    "inflacion": lambda c, e, n: _bcra(c, INFLACION, e, n),
+    "dolar": lambda c, e, n: _bcra(c, DOLAR, e, n),
 }
 
 
@@ -88,12 +88,12 @@ def _validar(serie: str, filas: list[tuple[str, Decimal]]) -> dict[str, Decimal]
     return valores
 
 
-def descargar(con: sqlite3.Connection, cliente: httpx.Client, espera: float = 1) -> dict[str, dict]:
+def descargar(con: sqlite3.Connection, cliente: httpx.Client, espera: float = 1, intentos: int = 3) -> dict[str, dict]:
     """Actualiza cada serie por separado: si una falla, su copia local queda como estaba."""
     informe = {}
     for serie, leer in SERIES.items():
         try:
-            nuevos = _validar(serie, leer(cliente, espera))
+            nuevos = _validar(serie, leer(cliente, espera, intentos))
         except (FuenteCaida, KeyError, TypeError, ValueError, ArithmeticError) as e:
             ultima = con.execute("SELECT momento FROM descargas WHERE serie = ?", (serie,)).fetchone()
             informe[serie] = {"error": f"{type(e).__name__}: {e}", "copia": ultima and ultima[0]}

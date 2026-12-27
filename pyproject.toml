@@ -4,10 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "compras-en-pesos-constantes"
-version = "0.1.0"
+version = "0.2.0"
 description = "Qué proveedores aumentaron por encima de la inflación, con datos del INDEC y del BCRA"
 requires-python = ">=3.12"
 dependencies = ["httpx>=0.28,<1"]
+
+[project.optional-dependencies]
+mcp = ["mcp>=2.4,<3"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

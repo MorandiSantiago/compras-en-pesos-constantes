@@ -1,4 +1,4 @@
-"""Uso: python -m ajuste descargar | generar | calcular"""
+"""Uso: python -m ajuste descargar | generar | calcular | mcp"""
 import argparse
 import csv
 import sys
@@ -89,9 +89,15 @@ def main() -> int:
     g = sub.add_parser("generar", help="regenera las compras sintéticas")
     c = sub.add_parser("calcular", help="aumento real de cada proveedor")
     c.add_argument("--salida", type=Path, help="carpeta para los CSV con el resultado")
+    m = sub.add_parser("mcp", help="servidor MCP para usar desde un asistente de IA")
+    m.add_argument("--base", type=Path, default=RAIZ / "data" / "indices.sqlite")
     for s in (g, c):
         s.add_argument("--datos", type=Path, default=RAIZ / "data" / "sample")
     a = p.parse_args()
+    if a.accion == "mcp":
+        from .servidor import crear  # solo acá: el paquete mcp es opcional
+        crear(a.base).run()
+        return 0
     if a.accion == "generar":
         generar(a.datos)
         print(f"Compras sintéticas en {a.datos}")
