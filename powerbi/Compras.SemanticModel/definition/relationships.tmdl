@@ -1,0 +1,8 @@
+relationship compras_proveedores
+	fromColumn: Compras.cuit_proveedor
+	toColumn: Proveedores.cuit_proveedor
+
+relationship compras_ipc
+	fromColumn: Compras.clave_mes
+	toColumn: IPC.clave_mes
+

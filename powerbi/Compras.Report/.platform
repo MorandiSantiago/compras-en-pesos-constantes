@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "Compras"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "612b6cd5-2d39-45ab-9ddd-2106dcae6e9f"
+  }
+}

@@ -1,0 +1,30 @@
+/// Tipo de cambio mayorista de referencia (A 3500), un valor por día hábil
+table Dolar
+	isHidden
+	lineageTag: ffb91fd8-0f2c-4bfc-b779-e1eb9b527636
+
+	column fecha
+		dataType: dateTime
+		isKey
+		formatString: Short Date
+		lineageTag: ad05a008-0c48-4695-82be-277b6ee870af
+		summarizeBy: none
+		sourceColumn: fecha
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column valor
+		dataType: decimal
+		formatString: #,0.0000
+		lineageTag: 2486d632-1f5b-4a1a-b954-7b1e9f82af07
+		summarizeBy: none
+		sourceColumn: valor
+
+	partition Dolar = m
+		mode: import
+		source =
+				let
+					Tipos = Table.TransformColumnTypes(LeerCsv("dolar.csv"), {{"fecha", type date}, {"valor", Currency.Type}}, "en-US")
+				in
+					Tipos
+

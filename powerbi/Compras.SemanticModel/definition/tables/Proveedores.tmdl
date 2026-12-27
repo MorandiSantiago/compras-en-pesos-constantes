@@ -1,0 +1,24 @@
+table Proveedores
+	lineageTag: a64108e7-9ea0-4917-8161-afd8d5e6ece5
+
+	column cuit_proveedor
+		dataType: string
+		isKey
+		lineageTag: 1024b6d5-a533-4e83-abc9-d0834b2fd3fb
+		summarizeBy: none
+		sourceColumn: cuit_proveedor
+
+	column proveedor
+		dataType: string
+		lineageTag: 6f6c866b-01b9-49d2-930e-16c145a5027c
+		summarizeBy: none
+		sourceColumn: proveedor
+
+	partition Proveedores = m
+		mode: import
+		source =
+				let
+					Tipos = Table.TransformColumnTypes(LeerCsv("proveedores.csv"), {{"cuit_proveedor", type text}, {"proveedor", type text}})
+				in
+					Tipos
+

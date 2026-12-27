@@ -1,0 +1,15 @@
+/// Carpeta con los CSV. Cambiarla en Transformar datos > Editar parámetros.
+expression CarpetaDatos = "C:\Proyectos\Portfolio\f4-compras-pesos-constantes\data\sample" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 39850d17-0772-4aea-8a21-229039a40dfe
+
+	annotation PBI_ResultType = Text
+
+expression LeerCsv =
+		(archivo as text) as table =>
+		    let
+		        Origen = Csv.Document(File.Contents(CarpetaDatos & "\" & archivo), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+		        Encabezados = Table.PromoteHeaders(Origen, [PromoteAllScalars = true])
+		    in
+		        Encabezados
+	lineageTag: 19a56746-0241-45e4-9195-9d9d1ddccf2d
+

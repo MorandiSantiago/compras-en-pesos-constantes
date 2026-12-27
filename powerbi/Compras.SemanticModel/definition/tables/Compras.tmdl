@@ -1,0 +1,275 @@
+/// Una fila por línea de compra. Reglas en docs/reglas-ajuste.md
+table Compras
+	lineageTag: bc333ff0-a477-41d4-aeb9-07252defcb3a
+
+	/// En pesos de cada momento
+	measure 'Gasto nominal' =
+			SUM(Compras[importe])
+		formatString: #,0
+		lineageTag: b0567812-8382-456e-8642-35eb281cdb93
+
+	/// En pesos del mes base
+	measure 'Gasto en pesos constantes' =
+			SUM(Compras[importe_constante])
+		formatString: #,0
+		lineageTag: a24eb80d-b189-4370-8d90-437bfd4f6854
+
+	/// Al tipo de cambio A 3500 de la fecha de cada orden
+	measure 'Gasto en dólares' =
+			SUM(Compras[importe_usd])
+		formatString: #,0
+		lineageTag: c41edca6-67b1-4551-974b-975360e09044
+
+	/// Últimos 3 meses, en pesos constantes, solo artículos con compras en los dos períodos
+	measure 'Pagado comparable' =
+			SUMX(
+				SUMMARIZE(Compras, Compras[cuit_proveedor], Compras[articulo]),
+				VAR Actual = CALCULATE(SUM(Compras[importe_constante]), KEEPFILTERS(Compras[periodo] = "ACTUAL"))
+				VAR Anterior = CALCULATE(SUM(Compras[importe_constante]), KEEPFILTERS(Compras[periodo] = "ANTERIOR"))
+				RETURN
+					IF(NOT ISBLANK(Actual) && NOT ISBLANK(Anterior), CONVERT(Actual, DOUBLE))
+			)
+		formatString: #,0
+		lineageTag: 5bb88633-537c-4792-ab87-55c5b0f9aafc
+
+	/// Las cantidades actuales a los precios reales del año anterior
+	measure 'Pagado si seguía al IPC' =
+			SUMX(
+				SUMMARIZE(Compras, Compras[cuit_proveedor], Compras[articulo]),
+				VAR CantidadActual = CALCULATE(SUM(Compras[cantidad]), KEEPFILTERS(Compras[periodo] = "ACTUAL"))
+				VAR CantidadAnterior = CALCULATE(SUM(Compras[cantidad]), KEEPFILTERS(Compras[periodo] = "ANTERIOR"))
+				VAR Anterior = CALCULATE(SUM(Compras[importe_constante]), KEEPFILTERS(Compras[periodo] = "ANTERIOR"))
+				RETURN
+					IF(
+						NOT ISBLANK(CantidadActual) && NOT ISBLANK(CantidadAnterior),
+						DIVIDE(CONVERT(CantidadActual, DOUBLE) * CONVERT(Anterior, DOUBLE), CONVERT(CantidadAnterior, DOUBLE))
+					)
+			)
+		formatString: #,0
+		lineageTag: 4860f7d0-d76e-4b6f-96bc-f77c12d465da
+
+	/// En pesos constantes. Negativo: se pagó menos que siguiendo al IPC
+	measure 'Sobrecosto real' =
+			[Pagado comparable] - [Pagado si seguía al IPC]
+		formatString: #,0
+		lineageTag: 82d1d170-1cac-4d0b-a8b7-65989e022098
+
+	/// Aumento de precio por encima del IPC. No lo mueven la cantidad ni la mezcla de artículos
+	measure 'Aumento real' =
+			DIVIDE([Sobrecosto real], [Pagado si seguía al IPC])
+		formatString: +0.0%;-0.0%;0.0%
+		lineageTag: 451ed237-1839-42d2-96af-b86411efe3fd
+
+	/// El mismo cálculo, sin ajustar por inflación
+	measure 'Aumento nominal' =
+			VAR Pagado =
+				SUMX(
+					SUMMARIZE(Compras, Compras[cuit_proveedor], Compras[articulo]),
+					VAR Actual = CALCULATE(SUM(Compras[importe]), KEEPFILTERS(Compras[periodo] = "ACTUAL"))
+					VAR Anterior = CALCULATE(SUM(Compras[importe]), KEEPFILTERS(Compras[periodo] = "ANTERIOR"))
+					RETURN
+						IF(NOT ISBLANK(Actual) && NOT ISBLANK(Anterior), CONVERT(Actual, DOUBLE))
+				)
+			VAR Esperado =
+				SUMX(
+					SUMMARIZE(Compras, Compras[cuit_proveedor], Compras[articulo]),
+					VAR CantidadActual = CALCULATE(SUM(Compras[cantidad]), KEEPFILTERS(Compras[periodo] = "ACTUAL"))
+					VAR CantidadAnterior = CALCULATE(SUM(Compras[cantidad]), KEEPFILTERS(Compras[periodo] = "ANTERIOR"))
+					VAR Anterior = CALCULATE(SUM(Compras[importe]), KEEPFILTERS(Compras[periodo] = "ANTERIOR"))
+					RETURN
+						IF(
+							NOT ISBLANK(CantidadActual) && NOT ISBLANK(CantidadAnterior),
+							DIVIDE(CONVERT(CantidadActual, DOUBLE) * CONVERT(Anterior, DOUBLE), CONVERT(CantidadAnterior, DOUBLE))
+						)
+				)
+			RETURN
+				DIVIDE(Pagado - Esperado, Esperado)
+		formatString: +0.0%;-0.0%;0.0%
+		lineageTag: f1702cde-1b93-4513-90bf-eb96f57bfe7b
+
+	/// Gasto nominal contra el año anterior: mezcla precio, cantidad y artículos
+	measure 'Aumento del gasto' =
+			VAR Actual = CALCULATE(SUM(Compras[importe]), KEEPFILTERS(Compras[periodo] = "ACTUAL"))
+			VAR Anterior = CALCULATE(SUM(Compras[importe]), KEEPFILTERS(Compras[periodo] = "ANTERIOR"))
+			RETURN
+				IF(NOT ISBLANK(Actual), DIVIDE(Actual - Anterior, Anterior))
+		formatString: +0.0%;-0.0%;0.0%
+		lineageTag: 4a2a3e41-f835-4314-9263-3d6da014c5d4
+
+	/// Contra el IPC, con un margen de 2 % para cada lado
+	measure 'Clasificación' =
+			VAR Real = [Aumento real]
+			VAR EnPeriodo = CALCULATE(COUNTROWS(Compras), KEEPFILTERS(Compras[periodo] <> "OTRO"))
+			RETURN
+				SWITCH(
+					TRUE(),
+					ISBLANK(EnPeriodo), BLANK(),
+					ISBLANK(Real), "Sin comparación",
+					Real > 0.02, "Por encima",
+					Real < -0.02, "Por debajo",
+					"En línea"
+				)
+		lineageTag: 18873255-62c8-44c1-9834-7f9608f5fa74
+
+	/// Cuántos aumentaron más de 2 % real
+	measure 'Proveedores por encima' =
+			COUNTROWS(FILTER(VALUES(Proveedores[cuit_proveedor]), [Aumento real] > 0.02)) + 0
+		formatString: 0
+		lineageTag: 30c9e507-eab9-4480-b9e2-1d297a2f15f0
+
+	/// En pesos constantes, sin compensar con los que bajaron
+	measure 'Sobrecosto de los que están por encima' =
+			SUMX(FILTER(VALUES(Proveedores[cuit_proveedor]), [Aumento real] > 0.02), [Sobrecosto real]) + 0
+		formatString: #,0
+		lineageTag: bf4302b2-4223-453b-a14a-79023047a452
+
+	/// Color de las barras según la clasificación
+	measure 'Color' =
+			SWITCH([Clasificación], "Por encima", "#C8453B", "Por debajo", "#2E8B6F", "#9A9A9A")
+		lineageTag: 0b1f331b-0c98-4e86-86cc-ac693f7a9c53
+
+	/// Control: compras que quedaron fuera del cálculo
+	measure 'Líneas sin índice' =
+			COUNTROWS(FILTER(Compras, Compras[marca] = "SIN_INDICE")) + 0
+		formatString: 0
+		lineageTag: ae0b60fd-d113-4b9a-b5e8-04cfac78b489
+
+	column id_linea
+		dataType: string
+		isKey
+		lineageTag: bd15349c-09af-4530-b5b9-80156fb59ea3
+		summarizeBy: none
+		sourceColumn: id_linea
+
+	column fecha_oc
+		dataType: dateTime
+		formatString: Short Date
+		lineageTag: d82e3ed6-bcaf-4c20-b1d8-fbc7b6ad2d73
+		summarizeBy: none
+		sourceColumn: fecha_oc
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column cuit_proveedor
+		dataType: string
+		isHidden
+		lineageTag: 5e9879ff-5422-47bb-8fbe-5628a7483d73
+		summarizeBy: none
+		sourceColumn: cuit_proveedor
+
+	column articulo
+		dataType: string
+		lineageTag: 74211244-a16c-4327-b88b-78bdd49a72b4
+		summarizeBy: none
+		sourceColumn: articulo
+
+	column descripcion
+		dataType: string
+		lineageTag: 268cdc62-8a60-4252-8d4d-6762970882be
+		summarizeBy: none
+		sourceColumn: descripcion
+
+	column cantidad
+		dataType: decimal
+		formatString: #,0
+		lineageTag: fe56b1e5-74a0-4625-bbc3-6d973bb70669
+		summarizeBy: none
+		sourceColumn: cantidad
+
+	column precio_unitario
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: feb9a31c-af0a-46c8-bc93-5110cb477e85
+		summarizeBy: none
+		sourceColumn: precio_unitario
+
+	column mes
+		dataType: string
+		lineageTag: f92d470b-d1d2-484c-9dc2-b5d1588d6282
+		summarizeBy: none
+		sourceColumn: mes
+		sortByColumn: mes_orden
+
+	column mes_orden
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 47290348-0b2a-43a0-bcd4-48ced6e3facf
+		summarizeBy: none
+		sourceColumn: mes_orden
+
+	column importe
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: e2164371-3920-4108-8260-d2cc2842cc58
+		summarizeBy: none
+		sourceColumn: importe
+
+	column clave_mes
+		dataType: string
+		isHidden
+		lineageTag: 9a949347-c0e2-4124-947d-605303bc1158
+		summarizeBy: none
+		sourceColumn: clave_mes
+
+	/// En pesos del mes base, que es el último con IPC
+	column importe_constante =
+			VAR Indice = RELATED(IPC[indice])
+			VAR IndiceBase = MAXX(TOPN(1, ALL(IPC), IPC[orden], DESC), IPC[indice])
+			RETURN
+				IF(
+					NOT ISBLANK(Indice),
+					CONVERT(ROUND(CONVERT(Compras[importe], DOUBLE) * CONVERT(IndiceBase, DOUBLE) / CONVERT(Indice, DOUBLE), 2), CURRENCY)
+				)
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 481ffa49-8b0f-441e-8e55-e385a5940e13
+		summarizeBy: none
+
+	/// Al dólar de ese día o del último hábil anterior, hasta 7 días atrás
+	column importe_usd =
+			VAR Dia = Compras[fecha_oc]
+			VAR UltimoHabil = MAXX(FILTER(ALL(Dolar), Dolar[fecha] <= Dia && Dolar[fecha] >= Dia - 7), Dolar[fecha])
+			VAR Cotizacion = LOOKUPVALUE(Dolar[valor], Dolar[fecha], UltimoHabil)
+			RETURN
+				IF(NOT ISBLANK(Cotizacion), CONVERT(ROUND(CONVERT(Compras[importe], DOUBLE) / CONVERT(Cotizacion, DOUBLE), 2), CURRENCY))
+		dataType: decimal
+		formatString: #,0.00
+		lineageTag: 90401dcc-5b4f-4f2c-b1c4-1106fea2658c
+		summarizeBy: none
+
+	/// OFICIAL, PROVISORIO o SIN_INDICE
+	column marca =
+			COALESCE(RELATED(IPC[marca]), "SIN_INDICE")
+		dataType: string
+		lineageTag: 5c66c458-1c8c-457b-a78f-5a8532f4bdb0
+		summarizeBy: none
+
+	/// ACTUAL: últimos 3 meses. ANTERIOR: los mismos 3 del año anterior
+	column periodo =
+			VAR MesesAtras = MAXX(ALL(IPC), IPC[orden]) - Compras[mes_orden]
+			RETURN
+				SWITCH(
+					TRUE(),
+					MesesAtras >= 0 && MesesAtras <= 2, "ACTUAL",
+					MesesAtras >= 12 && MesesAtras <= 14, "ANTERIOR",
+					"OTRO"
+				)
+		dataType: string
+		lineageTag: 394aa1da-d68a-4f2d-9cc2-5c505712caa6
+		summarizeBy: none
+
+	partition Compras = m
+		mode: import
+		source =
+				let
+					Tipos = Table.TransformColumnTypes(LeerCsv("compras.csv"), {{"fecha_oc", type date}, {"cantidad", Currency.Type}, {"precio_unitario", Currency.Type}}, "en-US"),
+					ClaveMes = Table.AddColumn(Tipos, "clave_mes", each Date.ToText([fecha_oc], "yyyy-MM"), type text),
+					Mes = Table.AddColumn(ClaveMes, "mes", each Date.ToText([fecha_oc], "MMM yyyy", "es-AR"), type text),
+					Orden = Table.AddColumn(Mes, "mes_orden", each Date.Year([fecha_oc]) * 12 + Date.Month([fecha_oc]), Int64.Type),
+					Importe = Table.AddColumn(Orden, "importe", each Number.Round([cantidad] * [precio_unitario], 2, RoundingMode.AwayFromZero), Currency.Type)
+				in
+					Importe
+
+	annotation PBI_ResultType = Table
+

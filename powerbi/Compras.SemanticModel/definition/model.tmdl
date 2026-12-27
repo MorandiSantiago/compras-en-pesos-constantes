@@ -1,0 +1,19 @@
+model Model
+	culture: es-AR
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: es-AR
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_ProTooling = ["DevMode"]
+
+annotation PBI_QueryOrder = ["Compras","Proveedores","IPC","Dolar","CarpetaDatos","LeerCsv"]
+
+ref table Compras
+ref table Proveedores
+ref table IPC
+ref table Dolar
+

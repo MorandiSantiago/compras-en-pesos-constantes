@@ -1,0 +1,56 @@
+/// IPC nacional por mes, oficial o provisorio
+table IPC
+	lineageTag: 86113d33-b030-491d-adab-5aaf461f1f40
+
+	/// El asterisco indica que el IPC de ese mes es provisorio
+	measure 'Mes base' =
+			VAR Fila = TOPN(1, ALL(IPC), IPC[orden], DESC)
+			RETURN
+				MAXX(Fila, IPC[mes]) & IF(MAXX(Fila, IPC[marca]) = "PROVISORIO", " *", "")
+		lineageTag: dba947cb-3150-4e85-ada0-9b93a060af85
+
+	column clave_mes
+		dataType: string
+		isKey
+		lineageTag: 0f8f7bdb-d4a7-463b-baa2-ac82d733291e
+		summarizeBy: none
+		sourceColumn: clave_mes
+
+	column mes
+		dataType: string
+		lineageTag: fa63ca49-f5ff-412a-bbaf-63a147850bfb
+		summarizeBy: none
+		sourceColumn: mes
+		sortByColumn: orden
+
+	column orden
+		dataType: int64
+		formatString: 0
+		lineageTag: ff1fca7a-109b-4be8-b93c-9ce3433767ee
+		summarizeBy: none
+		sourceColumn: orden
+
+	column indice
+		dataType: decimal
+		formatString: #,0.0000
+		lineageTag: c9d332c9-dd6c-4bd5-8046-3b998321cd74
+		summarizeBy: none
+		sourceColumn: indice
+
+	column marca
+		dataType: string
+		lineageTag: cc32dba1-8bdd-4d86-9474-8ea29985a520
+		summarizeBy: none
+		sourceColumn: marca
+
+	partition IPC = m
+		mode: import
+		source =
+				let
+					Origen = Table.RenameColumns(LeerCsv("ipc.csv"), {{"mes", "clave_mes"}}),
+					Tipos = Table.TransformColumnTypes(Origen, {{"clave_mes", type text}, {"indice", Currency.Type}, {"marca", type text}}, "en-US"),
+					Mes = Table.AddColumn(Tipos, "mes", each Date.ToText(Date.FromText([clave_mes] & "-01", [Format = "yyyy-MM-dd"]), "MMM yyyy", "es-AR"), type text),
+					Orden = Table.AddColumn(Mes, "orden", each Number.FromText(Text.Start([clave_mes], 4)) * 12 + Number.FromText(Text.End([clave_mes], 2)), Int64.Type)
+				in
+					Orden
+
