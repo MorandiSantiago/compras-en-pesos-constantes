@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+data/privado/
+data/*.sqlite
+resultados/
+# Power BI: preferencias locales y copia de los datos en memoria
+**/.pbi/localSettings.json
+**/.pbi/cache.abf
+*.pbix
