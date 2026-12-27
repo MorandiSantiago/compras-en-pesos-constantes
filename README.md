@@ -6,29 +6,43 @@
 
 ## Qué hace
 
-Toma las órdenes de compra, las pasa a pesos de un mismo mes con el IPC del INDEC y compara el precio de cada artículo contra el del año anterior.
+Toma las órdenes de compra de una empresa, les descuenta la inflación y compara lo que se paga hoy por cada artículo con lo que se pagaba hace un año. Con eso separa a los proveedores que solo acompañaron a la inflación de los que aumentaron de más.
 
 El tablero muestra:
 
-- el aumento real de precios de cada proveedor;
-- cuánto se pagó de más, en pesos, por los aumentos que superaron a la inflación;
-- el detalle por artículo, con el aumento del gasto al lado del aumento del precio;
-- el gasto mensual en pesos de cada momento y en pesos constantes.
-
-## Para qué sirve
-
-Es para Compras y Control de Gestión. Ayuda a decidir con qué proveedor conviene renegociar primero y a llegar a esa charla con números.
+- cuánto aumentó cada proveedor por encima o por debajo de la inflación;
+- cuánta plata se pagó de más por esos aumentos;
+- el detalle por artículo, para saber qué reclamar;
+- el gasto de cada mes, con y sin inflación.
 
 ## Qué problema resuelve
 
-Con inflación, casi todos los precios suben, y mirar el gasto en pesos confunde:
+Con inflación casi todos los precios suben, y eso tapa los aumentos excesivos. Lo habitual es mirar cuánto creció el gasto con cada proveedor, pero ese número mezcla tres cosas: que subió el precio, que se compró más y que hubo inflación.
 
-| Con los datos de ejemplo | Aumento del gasto | Aumento nominal del precio | Aumento **real** del precio |
+| Con los datos de ejemplo | Aumento del gasto | Aumento del precio | Aumento del precio **sin la inflación** |
 |---|--:|--:|--:|
 | Envases Demo | +246,3 % | +33,8 % | **0,0 %** |
 | Eléctrica Demo | +5,2 % | +51,1 % | **+14,0 %** |
 
 Por el gasto, el problema parece Envases Demo. En realidad se le compró más, y sus precios siguieron a la inflación. El que aumentó de verdad es Eléctrica Demo, que casi no se nota en el gasto *(medido sobre datos sintéticos)*.
+
+## Por qué se hizo
+
+Porque hacer esta cuenta a mano es trabajoso: hay que buscar el índice de cada mes, pegarlo en una planilla y ajustar compra por compra. Comparar el gasto total es más rápido, pero puede llevar a reclamarle al proveedor equivocado. Este proyecto baja los índices oficiales, aplica siempre la misma regla y deja la cuenta a la vista.
+
+## Para qué y para quién sirve
+
+Para **Compras** y **Control de Gestión**:
+
+- decidir con qué proveedor conviene renegociar primero;
+- llegar a esa charla con números: "tus precios subieron 14 % más que la inflación";
+- reconocer a los que bajaron en términos reales, que en pesos parecen haber aumentado.
+
+**Tres palabras que se repiten:**
+
+- **IPC:** el Índice de Precios al Consumidor del INDEC. Es la medida oficial de la inflación.
+- **Aumento nominal:** el que se ve en pesos, con la inflación incluida.
+- **Aumento real:** el que queda después de descontar la inflación.
 
 > **Compras 100 % sintéticas, índices reales.** Los proveedores, CUIT y compras son inventados, y el aumento de cada uno se sembró a propósito: el proyecto demuestra que el método lo detecta, no cuánto pasa en una empresa real. El IPC y el dólar son datos oficiales, bajados el 27/12/2026.
 
@@ -38,29 +52,35 @@ Hace falta Windows y [Power BI Desktop](https://www.microsoft.com/en-us/download
 
 1. **Descargar:** en esta página, **Code > Download ZIP**.
 2. **Extraer el ZIP antes de abrir nada:** clic derecho sobre el archivo > **Extraer todo**, en una carpeta de ruta corta, por ejemplo `C:\compras`.
-3. **Abrir** `Compras.pbip`, en la carpeta `powerbi` de lo extraído. Al principio aparece en blanco: es normal, todavía no cargó los datos.
+3. **Abrir** `Compras.pbip`, en la carpeta `powerbi` de lo extraído. Windows puede dejar dos carpetas con el mismo nombre, una dentro de la otra. Al principio aparece en blanco: es normal, todavía no cargó los datos.
 4. **Indicar dónde están los datos:** en el Explorador de archivos, entrar a la carpeta `data\sample` de lo extraído, hacer clic en la barra de direcciones y copiar la ruta. En Power BI, en la pestaña **Inicio**, abrir la flechita de **Transformar datos** (el ícono de una tabla con un lápiz, a la izquierda de **Actualizar**) y elegir **Editar parámetros**. Pegar la ruta en `CarpetaDatos`.
 5. **Inicio > Actualizar.** El aumento real de Eléctrica Demo tiene que dar +14,0 %. Después, **guardar**, para que la próxima vez abra con los datos cargados.
+
+> **¿Aparece "Required artifact is missing"?** El archivo se abrió desde adentro del ZIP. Hay que extraerlo (paso 2) y abrir la copia extraída.
+>
+> **¿Aparece "No se puede encontrar una parte de la ruta de acceso"?** La ruta de `CarpetaDatos` no es la de la carpeta que tiene los CSV: repetir el paso 4.
 
 Qué muestra cada gráfico y qué valores tienen que dar: [guía del tablero](docs/guia-tablero.md).
 
 ### Con datos propios
 
-Necesita Python 3.12 o posterior, para bajar los índices al día.
+Este paso sí usa la ventana de comandos, para bajar los índices al día. Cómo instalar Python y abrir esa ventana está explicado, paso a paso, en los pasos 1 a 3 de la [guía del servidor MCP](docs/guia-mcp.md).
 
 1. Exportar del ERP `compras.csv` y `proveedores.csv`, con las mismas columnas que los de `data/sample/`: fechas `AAAA-MM-DD`, punto decimal, coma como separador, importes en pesos y sin IVA. Hacen falta al menos 15 meses de compras.
-2. Guardarlos en `data/privado/`, que está excluida de git.
-3. Bajar el IPC y el dólar a esa misma carpeta:
+2. Crear la carpeta `privado` dentro de `data` y guardarlos ahí. Está excluida de git: no se sube a GitHub.
+3. Bajar el IPC y el dólar a esa misma carpeta. Los dos primeros comandos hacen falta solo la primera vez; el tercero, cada mes:
 
    ```
-   pip install -e .
-   python -m ajuste descargar --salida data/privado
+   py -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -e .
+   .\.venv\Scripts\python.exe -m ajuste descargar --salida data/privado
    ```
+
 4. En Power BI, apuntar `CarpetaDatos` a esa carpeta y actualizar.
 
-### Desde un asistente de IA (opcional)
+### Preguntarle a Claude (opcional)
 
-El proyecto incluye un servidor MCP para preguntarle a Claude, por ejemplo, "¿a cuánto equivalen hoy $ 500.000 de marzo de 2025?" y que conteste con el dato oficial, su fuente y su fecha. Cómo instalarlo: [guía del servidor MCP](docs/guia-mcp.md).
+El proyecto trae además un complemento para Claude: se le pregunta "¿a cuánto equivalen hoy $ 500.000 de marzo de 2025?" y contesta con el dato oficial, su fuente y su fecha, en lugar de responder de memoria. Qué es, para qué sirve y cómo instalarlo sin saber programar: [guía del servidor MCP](docs/guia-mcp.md).
 
 ---
 
